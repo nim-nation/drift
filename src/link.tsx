@@ -205,6 +205,7 @@ export default function Link<T extends ValidComponent = 'a'>(props: InertiaLinkP
   return (
     <Dynamic
       {...attrs}
+      href={as() === 'a' ? url() : undefined}
       type={as() === 'button' ? 'button' : undefined}
       data-loading={inFlight() > 0 ? '' : undefined}
       onClick={onClick}

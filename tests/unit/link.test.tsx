@@ -25,6 +25,7 @@ describe('Link', () => {
     const el = mount(() => <Link href="/users">Users</Link>)
 
     const anchor = el.querySelector('a')!
+    expect(anchor.getAttribute('href')).toBe('/users')
     anchor.click()
 
     expect(visit).toHaveBeenCalledOnce()
