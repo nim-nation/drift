@@ -1,0 +1,22 @@
+# drift — agent notes
+
+- Client-side Inertia v3 adapter for Solid 2. It never implements the Inertia
+  protocol: `@inertiajs/core` owns requests, headers, history and prefetching.
+- Solid 2 only. Peer deps are `solid-js ^2.0.4` and `@solidjs/web ^2.0.4`.
+  There is no Solid 1 compatibility path, and there should not be one.
+- Solid 2 moved things: stores (`createStore`, `reconcile`, `snapshot`, `deep`,
+  `merge`, `omit`) come from `solid-js`, not `solid-js/store`; DOM rendering
+  (`render`, `dynamic`) comes from `@solidjs/web`. `mergeProps`/`splitProps`
+  no longer exist.
+- The page object lives in a `createStore` and is written with `reconcile`.
+  Do not replace the store or re-run page components to update props.
+- Page and layout components are stable `dynamic()` sources. A non-preserving
+  visit remounts through the keyed `<Show>`; layouts stay by identity.
+- Components in this repo are functions returning elements: no
+  `createComponent` wrapper is needed.
+- Async work is scheduled, not synchronous: tests assert DOM updates after
+  `flush()` from `solid-js`.
+- Forms use `useForm` (store-based), not the `<Form>` component. `<Form>` is
+  deliberately out of the MVP.
+- Keep `README.md`'s API section and `tests/fixtures/consumers.tsx` in sync
+  with the public exports.

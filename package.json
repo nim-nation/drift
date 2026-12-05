@@ -1,0 +1,48 @@
+{
+  "name": "@nimgular/drift",
+  "version": "0.1.0",
+  "description": "Inertia.js v3 client adapter for SolidJS 2",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "test:types": "tsc --noEmit",
+    "playground": "vite --config playground/vite.config.ts",
+    "playground:server": "node playground/server/mock-inertia.ts"
+  },
+  "keywords": [
+    "inertia",
+    "inertiajs",
+    "solid",
+    "solidjs",
+    "adapter"
+  ],
+  "dependencies": {
+    "@inertiajs/core": "^3.11.0",
+    "es-toolkit": "^1.53.2"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.4",
+    "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
+    "solid-js": "^2.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
