@@ -26,10 +26,35 @@ Solid 2 boundaries (`Errored`, and `Loading` when async props arrive).
 
 ## Server side
 
-- **Nimony module in `stratus/`**: the other half of the protocol. Page object,
-  `X-Inertia` headers, `409` asset-version and location responses, partial
-  reloads, and the metadata for deferred, merge, once and live props. `drift`
-  is backend-agnostic and needs no change when that module lands.
+- **Nimony module in `stratus/` (landed)**: `stratus/http/inertia` is the other
+  half of the protocol: page object, `X-Inertia` headers, `409` asset-version and
+  location responses, `303` after a non-GET, partial reloads, validation errors
+  and flash, and the v3 metadata for deferred, merge, prepend, deep-merge and
+  once props. Live props are out: they need a websocket transport the stack does
+  not have. `drift` needs no change; it already renders whatever
+  `@inertiajs/core` delivers.
+
+### The contract, from the client's side
+
+`drift` reads the initial page from
+`<script data-page="app" type="application/json">`, and the server returns the
+same object as JSON on `X-Inertia` visits. The shapes the adapter relies on are
+the ones `@inertiajs/core` already owns: `component`, `props` (with `errors`),
+`url`, `version`, `flash`, `rescuedProps`, `rememberedState`, and the
+metadata keys the core reconciles (`deferredProps`, `mergeProps`,
+`prependProps`, `deepMergeProps`, `matchPropsOn`, `onceProps`).
+
+### JSON on the server: %* plus one serialization
+
+The server builds the page object with jot's `%*` over a `JsonBuilder` for the
+props, then serializes once with `$`. jot also offers `JsonWriter` (direct
+text, no DOM), which is one pass instead of one tree plus one walk. The tree
+was chosen because the document shape is fixed and declarative, the props are
+built once (a deferred writer does not run when the client did not ask for it),
+and the extra O(payload) walk is noise next to the DB or the render. If it ever
+shows up in a profile, the server switches its internal assembly to
+`JsonWriter` without touching the public API: the client sees the same JSON
+either way.
 
 ## Quality
 

@@ -166,6 +166,18 @@ Inertia's history state.
   `InertiaAppProps`, `InertiaComponent`, `InertiaLayout`, `ResolvedComponent`,
   `CreateInertiaAppOptions`.
 
+## Server side
+
+`drift` is backend-agnostic: the protocol lives in `@inertiajs/core`, and the
+adapter only binds pages to Solid. The Nimony server half lives in the sibling
+`stratus` package (`stratus/http/inertia`): page object, headers, `409`,
+`303`, partial reloads and the v3 metadata.
+
+The server builds the page object with `jot`'s `%*` and serializes it once;
+the JSON-strategy note (why not `JsonWriter`) and the exact contract are in
+[docs/roadmap.md](docs/roadmap.md#server-side). The user-facing guide is
+`stratus/docs/inertia.md`.
+
 ## Not included (yet)
 
 Client-side only for now: SSR/hydration, deferred and optional props,
