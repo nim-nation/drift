@@ -35,6 +35,10 @@
     "@inertiajs/core": "^3.11.0",
     "es-toolkit": "^1.53.2"
   },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.4",
+    "solid-js": "^2.0.4"
+  },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.4",

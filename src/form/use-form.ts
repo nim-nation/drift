@@ -132,6 +132,7 @@ export default function useForm<TForm extends object>(
           options.onProgress?.(event)
         },
         onSuccess(page) {
+          state.clearErrors()
           state.markSuccessful()
           options.onSuccess?.(page)
         },

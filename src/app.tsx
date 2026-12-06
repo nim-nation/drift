@@ -1,10 +1,9 @@
-import { router, type Page, type PageProps } from '@inertiajs/core'
+import { normalizeLayouts, router, type Page, type PageProps } from '@inertiajs/core'
 import { dynamic, type JSX } from '@solidjs/web'
 import { cloneDeep } from 'es-toolkit'
 import {
   Errored,
   Show,
-  createEffect,
   createMemo,
   createSignal,
   createStore,
@@ -12,13 +11,20 @@ import {
   reconcile,
 } from 'solid-js'
 import ErrorPage from './error-page'
+import HeadContext from './head-context'
+import { layoutPropsSnapshot, resetLayoutProps } from './layout-props'
 import PageContext from './page-context'
 import type { InertiaAppProps, InertiaComponent, InertiaLayout } from './types'
 
 type LayoutNode = {
   component: InertiaLayout | (() => JSX.Element)
+  props?: Record<string, unknown>
+  name?: string
   child?: LayoutNode
 }
+
+const isComponentValue = (value: unknown): value is (props: Record<string, unknown>) => JSX.Element =>
+  typeof value === 'function'
 
 const asComponent = (component: InertiaComponent | InertiaLayout | undefined) =>
   component as ((props: Record<string, unknown>) => JSX.Element) | undefined
@@ -34,7 +40,10 @@ const asComponent = (component: InertiaComponent | InertiaLayout | undefined) =>
 export default function App<SharedProps extends PageProps = PageProps>(
   props: InertiaAppProps<SharedProps>,
 ): JSX.Element {
-  const [page, setPage] = createStore<Page<SharedProps>>(cloneDeep(props.initialPage))
+  const [page, setPage] = createStore<Page<SharedProps>>({
+    ...cloneDeep(props.initialPage),
+    flash: props.initialPage.flash ?? {},
+  })
   const [component, setComponent] = createSignal<InertiaComponent | null>(() => props.initialComponent ?? null)
   const [visitKey, setVisitKey] = createSignal(1)
 
@@ -49,18 +58,15 @@ export default function App<SharedProps extends PageProps = PageProps>(
     async swapComponent({ component: nextComponent, page: nextPage, preserveState }) {
       setComponent(() => nextComponent as InertiaComponent)
       setPage(reconcile(cloneDeep(nextPage) as Page<SharedProps>))
-      if (!preserveState) setVisitKey((key) => key + 1)
+      if (!preserveState) {
+        resetLayoutProps()
+        setVisitKey((key) => key + 1)
+      }
     },
   })
 
-  if (props.title) {
-    createEffect(
-      () => page.component,
-      (name) => {
-        if (typeof document !== 'undefined') document.title = props.title!(name, page)
-      },
-    )
-  }
+  const titleCallback = (title: string, current: Page) =>
+    props.title ? props.title(title, current) : title
 
   const PageOutlet = dynamic(() => asComponent(component() ?? undefined))
 
@@ -78,11 +84,18 @@ export default function App<SharedProps extends PageProps = PageProps>(
 
   const layoutTree = createMemo<LayoutNode>(() => {
     const layout = component()?.layout
-    const layouts = typeof layout === 'function' ? [layout] : Array.isArray(layout) ? layout : []
+    const effective = layout ?? props.defaultLayout?.(page.component, page)
+    const layouts = normalizeLayouts(effective, isComponentValue)
 
-    return layouts.reduceRight<LayoutNode>((child, layoutComponent) => ({ component: layoutComponent, child }), {
-      component: renderPage,
-    })
+    return layouts.reduceRight<LayoutNode>(
+      (child, entry) => ({
+        component: entry.component as InertiaLayout,
+        props: entry.props,
+        name: entry.name,
+        child,
+      }),
+      { component: renderPage },
+    )
   })
 
   const RenderLayout = (layoutProps: { node?: LayoutNode }): JSX.Element => {
@@ -90,19 +103,32 @@ export default function App<SharedProps extends PageProps = PageProps>(
 
     return (
       <Layout
-        {...merge(() => page.props, {
-          get children() {
-            // Resolve descendants inside the layout's owner and context.
-            return <RenderLayout node={layoutProps.node?.child} />
+        {...merge(
+          () => page.props,
+          () => {
+            const node = layoutProps.node
+            const dynamic = layoutPropsSnapshot()
+            return {
+              ...node?.props,
+              ...dynamic.shared,
+              ...(node?.name ? dynamic.named[node.name] : {}),
+            }
           },
-        })}
+          {
+            get children() {
+              // Resolve descendants inside the layout's owner and context.
+              return <RenderLayout node={layoutProps.node?.child} />
+            },
+          },
+        )}
       />
     )
   }
-
   return (
-    <PageContext value={page}>
-      <RenderLayout node={layoutTree()} />
-    </PageContext>
+    <HeadContext value={titleCallback}>
+      <PageContext value={page}>
+        <RenderLayout node={layoutTree()} />
+      </PageContext>
+    </HeadContext>
   )
 }

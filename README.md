@@ -100,6 +100,89 @@ Layouts are persistent by component identity: navigating between pages that
 share a layout keeps its instance, state and scroll position. A layout may also
 be a single component.
 
+### Layout definitions and props
+
+Named layouts are keyed by name and can carry their own props:
+
+```tsx
+Dashboard.layout = {
+  app: { component: AppLayout, props: { title: 'Dashboard' } },
+  sidebar: SidebarLayout,
+}
+```
+
+`setLayoutProps('app', ...)` updates only the `app` entry; shared props
+(`setLayoutProps({...})`) apply to every layout.
+
+Use `setLayoutProps` from inside a page to update them without a visit:
+
+```tsx
+import { setLayoutProps } from '@nimgular/drift'
+
+setLayoutProps({ title: 'Settings' })          // shared props
+setLayoutProps('app', { theme: 'dark' })       // named layout props
+```
+
+`defaultLayout` in `createInertiaApp` is the fallback for pages without a
+`layout`. `resetLayoutProps()` runs automatically on a non-preserving visit.
+
+## Head
+
+`<Head>` uses Solid 2's `useHead` and applies the `title` callback from
+`createInertiaApp`:
+
+```tsx
+import { Head } from '@nimgular/drift'
+
+<Head
+  title="Users"
+  tags={[
+    { tag: 'meta', props: { name: 'description', content: 'All users' } },
+    { tag: 'link', props: { rel: 'canonical', href: '/users' } },
+  ]}
+/>
+```
+
+There is no automatic `document.title` fallback: render `<Head>` where the
+page wants a title. Tags are owned by the component and disappear on unmount.
+
+## Deferred, WhenVisible and InfiniteScroll
+
+```tsx
+<Deferred data="stats" fallback={<p>Loading…</p>}>
+  <Stats {...props.stats} />
+</Deferred>
+
+<WhenVisible data="activity" fallback={<p>Scroll to load</p>}>
+  <Activity {...props.activity} />
+</WhenVisible>
+
+<InfiniteScroll data="posts" as="ul">
+  <For each={props.posts?.data ?? []}>{(post) => <li>{post.title}</li>}</For>
+</InfiniteScroll>
+```
+
+`Deferred` shows `fallback` until the prop exists and a `rescue` slot when the
+server reports it in `rescuedProps`. `WhenVisible` reloads the named props
+when its sentinel enters the viewport. `InfiniteScroll` reads `scrollProps`,
+triggers the next/previous page and lets core merge the result. It accepts
+`startElement`/`endElement`/`itemsElement` selectors, `manual`/`manualAfter`,
+`reverse`/`autoScroll`, `onlyNext`/`onlyPrevious`, `preserveUrl` and the
+`previous`/`next`/`loading` slots.
+
+## Hooks
+
+```tsx
+const poll = usePoll(5000, { only: ['stats'] }) // { start, stop, polling }
+const prefetch = usePrefetch()                  // { isPrefetched, lastUpdatedAt, flush }
+const [state, setState] = useRemember({ tab: 'inbox' }, 'tabs')
+const message = useProp<string>('message')      // { value, loading, loaded }
+```
+
+`usePoll` wraps `router.poll`, `usePrefetch` inspects the prefetch cache,
+`useRemember` persists a value in history state and `useProp` reads one prop
+with the refresh state core tracks for deferred and live props.
+
 ## `<Link>`
 
 ```tsx
@@ -156,15 +239,63 @@ Methods: `setData` (field, dotted path, partial object or updater), `setError`,
 `useForm(rememberKey, data)` also restores and remembers the form through
 Inertia's history state.
 
+### The `<Form>` component
+
+```tsx
+import { Show } from 'solid-js'
+import { Form } from '@nimgular/drift'
+
+<Form action="/subscribe" method="post" resetOnSuccess>
+  {(form) => (
+    <>
+      <input name="email" />
+      <Show when={form.errors.email}>{(error) => <p>{error()}</p>}</Show>
+      <button type="submit" disabled={form.processing}>Send</button>
+    </>
+  )}
+</Form>
+```
+
+`Form` reads native `FormData` from its element, so uncontrolled inputs work.
+It supports `action`, `method`, `headers`, `errorBag`, `transform`, `options`,
+`resetOnError`, `resetOnSuccess`, `setDefaultsOnSuccess`,
+`disableWhileProcessing`, `cancelOnUnmount`, `onSubmitComplete` and the visit
+callbacks. The slot receives the same state/methods as `useForm`.
+
+Precognition is not implemented (it is Laravel-specific). `validate` and
+`validator` throw a clear error instead of pretending to validate.
+
+## `useHttp`
+
+`useHttp` uses Inertia's HTTP client and does not navigate:
+
+```tsx
+const http = useHttp<{ name: string }, { ok: boolean }>('post', '/api', { name: 'Ada' })
+
+await http.submit()   // uses the method and URL passed to useHttp
+http.response         // decoded response
+```
+
+It exposes `data`, `errors`, `processing`, `progress`, `wasSuccessful`,
+`recentlySuccessful`, `isDirty`, `response`, `setData`, `setError`,
+`clearErrors`, `reset`, `setDefaults`, `transform`, `cancel`, `submit`,
+`get`, `post`, `put`, `patch`, `delete`, `query`, `getData` and `getFormData`.
+A `422` response populates `errors` and resolves with `undefined`, matching
+`useForm`. Precognition, optimistic updates and all-errors are not implemented.
 ## Exports
 
 - `createInertiaApp(options)`
-- `App`, `Link`, `usePage`, `useForm`
+- `App`, `Link`, `Head`, `Deferred`, `WhenVisible`, `InfiniteScroll`, `Form`
+- `usePage`, `useForm`, `useHttp`, `useFormContext`, `usePoll`, `usePrefetch`,
+  `useRemember`, `useProp`
+- `pulseLive` (live props transport over pulse)
+- `setLayoutProps`, `resetLayoutProps`, `useLayoutProps`
 - `router`, `http`, `progress`, `config` (from `@inertiajs/core`)
 - Types: `Page`, `PageProps`, `SharedPageProps`, `Errors`, `ErrorBag`,
   `Method`, `VisitOptions`, `Progress`, `InertiaLinkProps`, `InertiaForm`,
-  `InertiaAppProps`, `InertiaComponent`, `InertiaLayout`, `ResolvedComponent`,
-  `CreateInertiaAppOptions`.
+  `InertiaHttp`, `InertiaAppProps`, `InertiaComponent`, `InertiaLayout`,
+  `ResolvedComponent`, `CreateInertiaAppOptions`, and the live/form/deferred
+  prop types.
 
 ## Server side
 
@@ -178,14 +309,31 @@ the JSON-strategy note (why not `JsonWriter`) and the exact contract are in
 [docs/roadmap.md](docs/roadmap.md#server-side). The user-facing guide is
 `stratus/docs/inertia.md`.
 
+## Live props
+
+`pulseLive` is the `@inertiajs/core` live transport over a pulse socket:
+
+```tsx
+import { createInertiaApp, pulseLive } from '@nimgular/drift'
+
+createInertiaApp({
+  resolve: (name) => import(`./Pages/${name}.tsx`),
+  live: pulseLive('/live'),
+})
+```
+
+It subscribes by channel, reconnects with backoff, resubscribes after a drop
+and sends its own `sid` so the server can exclude the originating tab with
+`toOthers`. The server half is `pulse/inertia` plus the `liveProps` metadata
+from `stratus/http/inertia`. The full vertical slice is in
+`stratus/examples/inertia/live`.
+
 ## Not included (yet)
 
-Client-side only for now: SSR/hydration, deferred and optional props,
-live props, infinite scroll, `WhenVisible`, polling, precognition, the
-`<Form>` component and the Inertia Vite plugin. The page store already
-reconciles any metadata `@inertiajs/core` delivers, so these can be added
-without changing the public API. See [docs/roadmap.md](docs/roadmap.md) for
-the full list and where each piece plugs in.
+SSR/hydration (Solid needs a JS runtime; the stack has no Node sidecar),
+precognition (Laravel-specific), live presence/encrypted-private channels
+(pulse roadmap), and the Inertia Vite plugin. See
+[docs/roadmap.md](docs/roadmap.md) for the exact list.
 
 ## Playground
 

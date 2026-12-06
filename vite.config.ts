@@ -17,5 +17,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],
+    // Threads are lighter than forks on this host.
+    pool: 'threads',
   },
 })

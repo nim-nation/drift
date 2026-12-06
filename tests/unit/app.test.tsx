@@ -1,6 +1,8 @@
 import { type PageHandler, router } from '@inertiajs/core'
+import { flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/app'
+import { layoutPropsSnapshot, resetLayoutProps, setLayoutProps } from '../../src/layout-props'
 import type { InertiaComponent } from '../../src/types'
 import { createHost, makePage } from '../helpers'
 
@@ -9,6 +11,7 @@ const mount = host.mount
 
 afterEach(() => {
   host.cleanup()
+  resetLayoutProps()
   vi.restoreAllMocks()
 })
 
@@ -92,6 +95,31 @@ describe('App', () => {
 
     await swap!({ component: Page, page: makePage(), preserveState: false, initialRender: false })
     expect(mounts).toBe(2)
+  })
+
+  it('applies layout definitions and named layout props', async () => {
+    vi.spyOn(router, 'init').mockImplementation(() => {})
+
+    const Layout: InertiaComponent = (props) => (
+      <section data-title={props.title as string}>{props.children}</section>
+    )
+    const PageComponent: InertiaComponent = () => <span>page</span>
+    PageComponent.layout = { app: { component: Layout, props: { title: 'base' } } }
+    setLayoutProps('app', { title: 'named' })
+
+    const el = mount(() => (
+      <App
+        initialPage={makePage()}
+        initialComponent={PageComponent}
+        resolveComponent={async () => PageComponent}
+      />
+    ))
+
+    expect(el.querySelector('section')!.getAttribute('data-title')).toBe('named')
+    setLayoutProps('app', { title: 'next' })
+    flush()
+    expect(layoutPropsSnapshot().named.app?.title).toBe('next')
+    expect(el.querySelector('section')!.getAttribute('data-title')).toBe('next')
   })
 
   it('persists layouts by identity across visits', async () => {

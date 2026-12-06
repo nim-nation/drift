@@ -1,5 +1,6 @@
 import {
   config,
+  configureLive,
   getInitialPageFromDOM,
   http as httpModule,
   router,
@@ -7,6 +8,7 @@ import {
   type HeadManagerTitleCallback,
   type HttpClient,
   type HttpClientOptions,
+  type LiveOption,
   type Page,
   type PageProps,
   type ProgressOptions,
@@ -32,6 +34,10 @@ export interface CreateInertiaAppOptions<SharedProps extends PageProps = PagePro
   defaults?: Parameters<typeof config.replace>[0]
   nonce?: string
   http?: HttpClient | HttpClientOptions
+  /** Live props transport. Use pulseLive('/live') for the pulse adapter. */
+  live?: LiveOption
+  /** Default layout resolver for pages that do not define `layout`. */
+  layout?: (name: string, page: Page) => unknown
 }
 
 /**
@@ -44,11 +50,12 @@ export interface CreateInertiaAppOptions<SharedProps extends PageProps = PagePro
 export async function createInertiaApp<SharedProps extends PageProps = PageProps>(
   options: CreateInertiaAppOptions<SharedProps>,
 ): Promise<void> {
-  const { id = 'app', resolve, setup, progress, title, defaults, nonce, http } = options
+  const { id = 'app', resolve, setup, progress, title, defaults, nonce, http, live, layout } = options
 
   if (defaults) config.replace(defaults)
   if (nonce) config.set('nonce', nonce)
   if (http) httpModule.setClient(http)
+  if (live) configureLive(live)
 
   const initialPage = getInitialPageFromDOM<Page<SharedProps>>(id)
   if (!initialPage) {
@@ -67,7 +74,13 @@ export async function createInertiaApp<SharedProps extends PageProps = PageProps
     router.decryptHistory().catch(() => undefined),
   ])
 
-  const props: InertiaAppProps<SharedProps> = { initialPage, initialComponent, resolveComponent, title }
+  const props: InertiaAppProps<SharedProps> = {
+    initialPage,
+    initialComponent,
+    resolveComponent,
+    title,
+    defaultLayout: layout,
+  }
 
   const el = document.getElementById(id)
   if (!el) throw new Error(`drift: could not find the root element "#${id}".`)

@@ -16,7 +16,18 @@
   `createComponent` wrapper is needed.
 - Async work is scheduled, not synchronous: tests assert DOM updates after
   `flush()` from `solid-js`.
-- Forms use `useForm` (store-based), not the `<Form>` component. `<Form>` is
-  deliberately out of the MVP.
+- Forms use `useForm` (store-based). `<Form>` is the declarative wrapper over
+  it; it reads native `FormData`, supports slots and reset-on-error/success,
+  and has no precognition (the methods throw a clear error). `useHttp` is the
+  non-navigating HTTP client variant, also without precognition.
+- `Head` is built on Solid 2's `useHead`; the title callback comes from
+  `createInertiaApp({ title })` through `HeadContext`. There is no automatic
+  `document.title` fallback: a page that wants a title renders `<Head>`.
+- `pulseLive` is the live transport. It routes envelopes by `__inertia.channel`
+  (the pulse envelope includes it), reconnects with backoff and resubscribes.
+- `InfiniteScroll`, `Deferred`, `WhenVisible`, `usePoll`, `usePrefetch`,
+  `useRemember` and `useProp` are thin layers over `@inertiajs/core`.
+- Solid 2 has no `onMount`. Use `createEffect(compute, effect)` for setup and
+  keep `onCleanup` at component level, or in the compute owner.
 - Keep `README.md`'s API section and `tests/fixtures/consumers.tsx` in sync
   with the public exports.

@@ -85,6 +85,7 @@ describe('useForm', () => {
     options!.onSuccess!({} as never)
     flush()
     expect(el.querySelector('#success')!.textContent).toBe('true')
+    expect(el.querySelector('#errors')!.textContent).toBe('')
 
     options!.onFinish!({} as never)
     flush()
