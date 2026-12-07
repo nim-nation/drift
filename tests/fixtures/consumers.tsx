@@ -42,7 +42,7 @@ export function Page() {
 
   const layoutProps = useLayoutProps()
   const poll = usePoll(1000)
-  const prefetch = usePrefetch()
+  const prefetch = usePrefetch('/feed', { preserveScroll: true })
   const [remembered, setRemembered] = useRemember({ tab: 'inbox' })
   const prop = useProp<{ name: string }>('user')
   const http = useHttp<{ name: string }, { ok: boolean }>('post', '/api', { name: 'Ada' })

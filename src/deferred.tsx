@@ -45,35 +45,45 @@ export default function Deferred(props: InertiaDeferredProps): JSX.Element {
     return keys().some((key) => rescued.includes(key))
   })
 
+  // Listeners belong to the component, not to the effect callback: Solid 2
+  // cannot attach an onCleanup from inside an effect callback, so the old
+  // shape leaked a pair of router listeners per mount.
+  let offs: Array<() => void> = []
+  onCleanup(() => {
+    for (const off of offs) off()
+    offs = []
+    activeReloads.clear()
+  })
+
   createEffect(keys, (wanted) => {
-    const offStart = router.on('start', (event) => {
-      const visit = (event as { detail: { visit: unknown } }).detail.visit
-      if (
-        (visit as { preserveState?: unknown }).preserveState === true &&
-        isSameUrlWithoutQueryOrHash(
-          (visit as { url: URL }).url,
-          typeof window !== 'undefined' ? window.location : (visit as { url: URL }).url,
-        ) &&
-        partialReloadRequestsSomeProps(visit as never, wanted)
-      ) {
-        activeReloads.add(visit as object)
-        setReloading(true)
-      }
-    })
+    for (const off of offs) off()
+    offs = []
+    activeReloads.clear()
+    setReloading(false)
 
-    const offFinish = router.on('finish', (event) => {
-      const visit = (event as { detail: { visit: unknown } }).detail.visit as object
-      if (activeReloads.has(visit)) {
-        activeReloads.delete(visit)
-        setReloading(activeReloads.size > 0)
-      }
-    })
-
-    onCleanup(() => {
-      offStart()
-      offFinish()
-      activeReloads.clear()
-    })
+    offs = [
+      router.on('start', (event) => {
+        const visit = (event as { detail: { visit: unknown } }).detail.visit
+        if (
+          (visit as { preserveState?: unknown }).preserveState === true &&
+          isSameUrlWithoutQueryOrHash(
+            (visit as { url: URL }).url,
+            typeof window !== 'undefined' ? window.location : (visit as { url: URL }).url,
+          ) &&
+          partialReloadRequestsSomeProps(visit as never, wanted)
+        ) {
+          activeReloads.add(visit as object)
+          setReloading(true)
+        }
+      }),
+      router.on('finish', (event) => {
+        const visit = (event as { detail: { visit: unknown } }).detail.visit as object
+        if (activeReloads.has(visit)) {
+          activeReloads.delete(visit)
+          setReloading(activeReloads.size > 0)
+        }
+      }),
+    ]
   })
 
   const slot = () => renderSlot(props.children, { reloading: reloading() })

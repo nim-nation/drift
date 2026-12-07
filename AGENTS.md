@@ -27,6 +27,10 @@
   (the pulse envelope includes it), reconnects with backoff and resubscribes.
 - `InfiniteScroll`, `Deferred`, `WhenVisible`, `usePoll`, `usePrefetch`,
   `useRemember` and `useProp` are thin layers over `@inertiajs/core`.
+  `usePrefetch(target?, options?)` inspects the cache of **that** URL (a string
+  or a getter); no argument means "the current page" only for compatibility.
+  `useRemember` is per history entry: Back/Forward restores it, a new visit
+  does not, so always pass a key when a page remembers more than one value.
 - Solid 2 has no `onMount`. Use `createEffect(compute, effect)` for setup and
   keep `onCleanup` at component level, or in the compute owner.
 - Keep `README.md`'s API section and `tests/fixtures/consumers.tsx` in sync

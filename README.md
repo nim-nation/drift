@@ -163,7 +163,10 @@ page wants a title. Tags are owned by the component and disappear on unmount.
 ```
 
 `Deferred` shows `fallback` until the prop exists and a `rescue` slot when the
-server reports it in `rescuedProps`. `WhenVisible` reloads the named props
+server reports it in `rescuedProps`. Core re-requests every deferred prop on
+**each visit** (reload and poll included); that is what feeds the
+`reloading` slot. Do not put one on a polled page unless the poll asks for it
+too (`only: ['message', 'stats']`). `WhenVisible` reloads the named props
 when its sentinel enters the viewport. `InfiniteScroll` reads `scrollProps`,
 triggers the next/previous page and lets core merge the result. It accepts
 `startElement`/`endElement`/`itemsElement` selectors, `manual`/`manualAfter`,
@@ -174,14 +177,20 @@ triggers the next/previous page and lets core merge the result. It accepts
 
 ```tsx
 const poll = usePoll(5000, { only: ['stats'] }) // { start, stop, polling }
-const prefetch = usePrefetch()                  // { isPrefetched, lastUpdatedAt, flush }
+const prefetch = usePrefetch('/feed')           // { isPrefetched, isPrefetching, lastUpdatedAt, flush }
 const [state, setState] = useRemember({ tab: 'inbox' }, 'tabs')
 const message = useProp<string>('message')      // { value, loading, loaded }
 ```
 
-`usePoll` wraps `router.poll`, `usePrefetch` inspects the prefetch cache,
-`useRemember` persists a value in history state and `useProp` reads one prop
-with the refresh state core tracks for deferred and live props.
+`usePoll` wraps `router.poll`, `usePrefetch(target?, options?)`
+inspects the prefetch cache **for that URL** (a `string` or a `() => string`;
+omit it to inspect the current page), `useRemember` persists a value in
+history state and `useProp` reads one prop with the refresh state core tracks
+for deferred and live props.
+
+`useRemember` remembers **one history entry**: Back/Forward restores the
+value, while a new visit (or a reload) starts from `initialState`. Pass a
+`key` when more than one value lives on the same page.
 
 ## `<Link>`
 

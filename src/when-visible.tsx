@@ -22,14 +22,17 @@ export interface InertiaWhenVisibleProps {
  * Reloads the named props when the element enters the viewport.
  *
  * `always` keeps observing after the first load; otherwise the observer
- * disconnects once the props arrive.
+ * disconnects once the props arrive. The prop reads live in memos so a page
+ * that reconciles its props updates the element instead of going stale.
  */
 export default function WhenVisible(props: InertiaWhenVisibleProps): JSX.Element {
   const page = usePage()
   const keys = createMemo(() => (props.data ? (Array.isArray(props.data) ? props.data : [props.data]) : []))
-  const initialLoaded = () =>
-    keys().length > 0 && keys().every((key) => getPath(page.props, key) !== undefined)
-  const [loaded, setLoaded] = createSignal(initialLoaded())
+  const propsAreDefined = createMemo(
+    () => keys().length > 0 && keys().every((key) => getPath(page.props, key) !== undefined),
+  )
+  const [reloaded, setReloaded] = createSignal(false)
+  const isLoaded = createMemo(() => propsAreDefined() || reloaded())
   const [fetching, setFetching] = createSignal(false)
 
   let element: HTMLElement | undefined
@@ -40,7 +43,7 @@ export default function WhenVisible(props: InertiaWhenVisibleProps): JSX.Element
 
   const reload = () => {
     if (inFlight) return
-    if (!props.always && loaded()) return
+    if (!props.always && isLoaded()) return
 
     inFlight = true
     setFetching(true)
@@ -59,7 +62,7 @@ export default function WhenVisible(props: InertiaWhenVisibleProps): JSX.Element
         options.onStart?.(visit)
       },
       onFinish: (visit) => {
-        setLoaded(true)
+        setReloaded(true)
         inFlight = false
         setFetching(false)
         options.onFinish?.(visit)
@@ -68,17 +71,28 @@ export default function WhenVisible(props: InertiaWhenVisibleProps): JSX.Element
     })
   }
 
-  createEffect(() => props.data, () => {
-    if (!element || (loaded() && !props.always)) return
+  createEffect(
+    () => ({
+      keys: keys(),
+      loaded: isLoaded(),
+      always: props.always === true,
+      buffer: props.buffer ?? 0,
+    }),
+    (state) => {
+      observer?.disconnect()
+      observer = undefined
+      if (!element) return
+      if (state.loaded && !state.always) return
 
-    observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) reload()
-      },
-      { rootMargin: `${props.buffer ?? 0}px` },
-    )
-    observer.observe(element)
-  })
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) reload()
+        },
+        { rootMargin: `${state.buffer}px` },
+      )
+      observer.observe(element)
+    },
+  )
 
   const slot = () =>
     typeof props.children === 'function'
@@ -90,14 +104,14 @@ export default function WhenVisible(props: InertiaWhenVisibleProps): JSX.Element
       : (props.fallback ?? null)
 
   return (
-    <Show when={props.always || !loaded()} fallback={slot()}>
+    <Show when={props.always || !isLoaded()} fallback={slot()}>
       <Dynamic
         component={props.as ?? 'div'}
         ref={(node: HTMLElement) => {
           element = node
         }}
       >
-        {loaded() ? slot() : fallback()}
+        {isLoaded() ? slot() : fallback()}
       </Dynamic>
     </Show>
   )
